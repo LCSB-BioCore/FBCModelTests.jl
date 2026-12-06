@@ -225,11 +225,22 @@ function test_report_compatibility(
             abs(a - b) < absolute_tolerance + relative_tolerance * max(abs(a), abs(b))
         )
 
+    # a variability bound missing in only one report (see below) leaves the
+    # range open on that side
     invar(a, min, max) =
         all(isnothing.((a, min, max))) || (
-            !any(isnothing.((a, min, max))) &&
-            (intol(a, min) || intol(a, max) || (min <= a && a <= max))
+            !isnothing(a) &&
+            !(isnothing(min) && isnothing(max)) &&
+            (
+                intol(a, min) ||
+                intol(a, max) ||
+                (something(min, -Inf) <= a && a <= something(max, Inf))
+            )
         )
+
+    # FROG spec §"Compound termination status of reaction minimization and
+    # maximization": the variability status is optimal if any bound was found
+    fvastatus(r) = !(isnothing(r.variability_min) && isnothing(r.variability_max))
 
     test_dicts(
         (objid, a, b) -> begin
@@ -238,8 +249,20 @@ function test_report_compatibility(
                 @testset "Reactions" begin
                     test_dicts(
                         (rid, a, b) -> begin
-                            @atest intol(a.variability_min, b.variability_min) "lower variability bound of $rid matches"
-                            @atest intol(a.variability_max, b.variability_max) "upper variability bound of $rid matches"
+                            for (x, y, bound) in [
+                                (a.variability_min, b.variability_min, "lower"),
+                                (a.variability_max, b.variability_max, "upper"),
+                            ]
+                                # FROG spec §"Tabular report data comparison": all numeric
+                                # fields are optional, and Tab. "Reporting severities" makes
+                                # a reproducible value missing in one report a warning
+                                # (status mismatches still fail on the other bound)
+                                if fvastatus(a) && fvastatus(b) && isnothing(x) != isnothing(y)
+                                    @warn "$bound variability bound of $rid is missing in one of the reports" x y
+                                else
+                                    @atest intol(x, y) "$bound variability bound of $rid matches"
+                                end
+                            end
                             @atest invar(
                                 a.objective_flux,
                                 b.variability_min,
