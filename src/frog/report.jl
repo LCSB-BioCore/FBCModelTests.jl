@@ -320,9 +320,15 @@ function test_metadata_compatibility(a::FROGMetadata, b::FROGMetadata)
         @atest haskey(b, k) "$k is present in metadata"
     end
 
-    for k in ["model_filename", "model_md5", "model_sha256"]
+    # FROG spec Tab. "Comparison semantics of the FROG metadata file": these
+    # are consistent values, so differences are warnings (or information if
+    # the value is present in only one report)
+    for k in
+        ["frog_version", "model_filename", "model_md5", "model_sha256", "model_version"]
         if haskey(a, k) && haskey(b, k)
-            @atest a[k] == b[k] "$k matches $((a[k], b[k]))"
+            a[k] == b[k] || @warn "$k does not match $((a[k], b[k]))"
+        elseif haskey(a, k) || haskey(b, k)
+            @info "$k is present in only one of the reports"
         end
     end
 end
