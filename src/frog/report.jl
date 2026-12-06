@@ -209,6 +209,13 @@ using ...FBCModelTests: test_dicts, @atest
 
 using Test, DocStringExtensions
 
+# comparison failures that FROG classifies as warnings are logged and collected,
+# so that the comparison outcome can be summarized
+function frog_warning(warnings::Vector{String}, msg::String)
+    @warn msg
+    push!(warnings, msg)
+end
+
 """
 $(TYPEDSIGNATURES)
 """
@@ -217,6 +224,7 @@ function test_report_compatibility(
     b::FROGReportData;
     absolute_tolerance = 1e-6,
     relative_tolerance = 1e-4,
+    warnings::Vector{String} = String[],
 )
     intol(a, b) =
         (isnothing(a) && isnothing(b)) || (
@@ -258,7 +266,10 @@ function test_report_compatibility(
                                 # a reproducible value missing in one report a warning
                                 # (status mismatches still fail on the other bound)
                                 if fvastatus(a) && fvastatus(b) && isnothing(x) != isnothing(y)
-                                    @warn "$bound variability bound of $rid is missing in one of the reports" x y
+                                    frog_warning(
+                                        warnings,
+                                        "$bound variability bound of $rid is missing in one of the reports $((x, y))",
+                                    )
                                 else
                                     @atest intol(x, y) "$bound variability bound of $rid matches"
                                 end
@@ -314,7 +325,11 @@ end
 """
 $(TYPEDSIGNATURES)
 """
-function test_metadata_compatibility(a::FROGMetadata, b::FROGMetadata)
+function test_metadata_compatibility(
+    a::FROGMetadata,
+    b::FROGMetadata;
+    warnings::Vector{String} = String[],
+)
     for k in ["model_filename", "model_md5"]
         @atest haskey(a, k) "$k is present in metadata"
         @atest haskey(b, k) "$k is present in metadata"
@@ -326,7 +341,7 @@ function test_metadata_compatibility(a::FROGMetadata, b::FROGMetadata)
     for k in
         ["frog_version", "model_filename", "model_md5", "model_sha256", "model_version"]
         if haskey(a, k) && haskey(b, k)
-            a[k] == b[k] || @warn "$k does not match $((a[k], b[k]))"
+            a[k] == b[k] || frog_warning(warnings, "$k does not match $((a[k], b[k]))")
         elseif haskey(a, k) || haskey(b, k)
             @info "$k is present in only one of the reports"
         end
