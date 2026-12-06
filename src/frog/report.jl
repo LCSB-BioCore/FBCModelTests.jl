@@ -250,6 +250,18 @@ function test_report_compatibility(
                                 a.variability_min,
                                 a.variability_max,
                             ) "flux through $rid ($(b.objective_flux)) is in variability range $((a.variability_min,a.variability_max))"
+                            # FROG spec §"Comparing reference flux solutions": each
+                            # reference flux must also be in its own report's range
+                            @atest invar(
+                                a.objective_flux,
+                                a.variability_min,
+                                a.variability_max,
+                            ) "flux through $rid ($(a.objective_flux)) is in its own variability range $((a.variability_min, a.variability_max))"
+                            @atest invar(
+                                b.objective_flux,
+                                b.variability_min,
+                                b.variability_max,
+                            ) "flux through $rid ($(b.objective_flux)) is in its own variability range $((b.variability_min, b.variability_max))"
                             # FROG spec §"Tabular report data comparison" compares
                             # fraction_optimum exactly; `isequal` also matches the NaN
                             # that `load_report` uses when there are no FVA rows
