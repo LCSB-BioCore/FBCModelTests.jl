@@ -65,12 +65,15 @@ function frog_objective_report(
     # run the first FBA
     @info "Finding model objective value ..."
     solved_model = flux_balance_analysis(model, optimizer; modifications)
-    fbas = flux_vector(model, solved_model)
+    # FROG spec §"Reaction deletion report file" requires an entry for each
+    # reaction even if the objective is infeasible, so the reactions must stay
+    # listed with missing fluxes (FVA rows are skipped in `save_report`)
+    fbas = something(flux_vector(model, solved_model), fill(nothing, n_reactions(model)))
     optobj = solved_objective_value(solved_model)
 
     fvas = if isnothing(optobj)
         @warn "Model does not have a feasible solution, skipping FVA."
-        zeros(0, 2)
+        fill(nothing, n_reactions(model), 2)
     else
         @info "Optimal solution found." optobj
         @info "Calculating model variability ..."
