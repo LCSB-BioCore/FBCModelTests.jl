@@ -180,10 +180,15 @@ generate_metadata(filename::String; optimizer, basefilename::String = basename(f
                 "version" => string(COBREXA_VERSION),
                 "url" => "https://github.com/LCSB-BioCore/COBREXA.jl",
             ),
+            # `instantiate` also accepts `JuMP.optimizer_with_attributes(...)`,
+            # which is accepted by the analysis functions as well
             "solver" => Dict(
-                "name" => COBREXA.JuMP.MOI.get(optimizer(), COBREXA.JuMP.MOI.SolverName()),
+                "name" => COBREXA.JuMP.MOI.get(
+                    COBREXA.JuMP.MOI.instantiate(optimizer),
+                    COBREXA.JuMP.MOI.SolverName(),
+                ),
                 "version" => COBREXA.JuMP.MOI.get(
-                    optimizer(),
+                    COBREXA.JuMP.MOI.instantiate(optimizer),
                     COBREXA.JuMP.MOI.SolverVersion(),
                 ),
             ),
