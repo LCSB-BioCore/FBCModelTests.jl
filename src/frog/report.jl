@@ -73,6 +73,10 @@ function frog_objective_report(
 
     fvas = if isnothing(optobj)
         @warn "Model does not have a feasible solution, skipping FVA."
+        # TODO tech debt: this very much looks like conflating a failure of
+        # solving all FVAs with a failure of solving the base model. The
+        # situation is luckily distinguished by missing the actual objective
+        # value, but that ain't great. Better data structure would be great.
         fill(nothing, n_reactions(model), 2)
     else
         @info "Optimal solution found." optobj

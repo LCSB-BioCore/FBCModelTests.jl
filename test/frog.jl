@@ -68,6 +68,7 @@ outcome(a, b) =
 
 @testset "Reports of infeasible models" begin
     infeasible_file = joinpath(datadir, "e_coli_core_infeasible-generated.xml")
+    # TODO tech debt: use SBML.jl
     write(
         infeasible_file,
         replace(
@@ -107,6 +108,7 @@ end
 
     modified_path = mktemppath(joinpath(datadir, "report-modified-generated"))
     cp(report_path, modified_path, force = true)
+    # TODO tech debt: use writedlm() or such
     modify_pgi_fva!(col, val) =
         let fn = joinpath(modified_path, "02_fva.tsv")
             rows = split.(readlines(fn), '\t')
