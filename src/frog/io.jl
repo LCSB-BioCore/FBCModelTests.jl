@@ -28,8 +28,9 @@ parse_objvalue(fld::String) =
 
 const frog_report_tsv_headers = Dict(
     :objective => ["model" "objective" "status" "value"],
-    :fva =>
-        ["model" "objective" "reaction" "flux" "status" "minimum" "maximum" "fraction_optimum"],
+    :fva => [
+        "model" "objective" "reaction" "flux" "status" "minimum" "maximum" "fraction_optimum"
+    ],
     :gene_deletion => ["model" "objective" "gene" "status" "value"],
     :reaction_deletion => ["model" "objective" "reaction" "status" "value"],
 )
@@ -202,7 +203,7 @@ function load_report(
                         objective_flux = gets(fva_vals, nothing, obj, rxn, 1),
                         variability_min = gets(fva_vals, nothing, obj, rxn, 2),
                         variability_max = gets(fva_vals, nothing, obj, rxn, 3),
-                        fraction_optimum = gets(fva_vals, NaN, obj, rxn, 4),
+                        fraction_optimum = gets(fva_vals, 1.0, obj, rxn, 4),
                         deletion = gets(rxn_vals, nothing, obj, rxn),
                     ) for rxn in all_rxns
                 ),

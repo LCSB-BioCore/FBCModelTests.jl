@@ -65,12 +65,19 @@ function frog_objective_report(
     # run the first FBA
     @info "Finding model objective value ..."
     solved_model = flux_balance_analysis(model, optimizer; modifications)
-    fbas = flux_vector(model, solved_model)
+    # FROG spec sec "Reaction deletion report file" requires an entry for each
+    # reaction even if the objective is infeasible, so the reactions must stay
+    # listed with missing fluxes (FVA rows are skipped in `save_report`)
+    fbas = something(flux_vector(model, solved_model), fill(nothing, n_reactions(model)))
     optobj = solved_objective_value(solved_model)
 
     fvas = if isnothing(optobj)
         @warn "Model does not have a feasible solution, skipping FVA."
-        zeros(0, 2)
+        # TODO tech debt: this very much looks like conflating a failure of
+        # solving all FVAs with a failure of solving the base model. The
+        # situation is luckily distinguished by missing the actual objective
+        # value, but that ain't great. Better data structure would be great.
+        fill(nothing, n_reactions(model), 2)
     else
         @info "Optimal solution found." optobj
         @info "Calculating model variability ..."
@@ -156,7 +163,7 @@ $(TYPEDSIGNATURES)
 """
 generate_metadata(filename::String; optimizer, basefilename::String = basename(filename)) =
     FROGMetadata(
-        "frog_version" => "0.1.4",
+        "frog_version" => "1.0.0",
         "frog_date" => string(Dates.today()),
         "model_filename" => basefilename,
         "model_md5" => bytes2hex(open(md5, filename, "r")),
@@ -178,9 +185,12 @@ generate_metadata(filename::String; optimizer, basefilename::String = basename(f
                 "url" => "https://github.com/LCSB-BioCore/COBREXA.jl",
             ),
             "solver" => Dict(
-                "name" => COBREXA.JuMP.MOI.get(optimizer(), COBREXA.JuMP.MOI.SolverName()),
+                "name" => COBREXA.JuMP.MOI.get(
+                    COBREXA.JuMP.MOI.instantiate(optimizer),
+                    COBREXA.JuMP.MOI.SolverName(),
+                ),
                 "version" => COBREXA.JuMP.MOI.get(
-                    optimizer(),
+                    COBREXA.JuMP.MOI.instantiate(optimizer),
                     COBREXA.JuMP.MOI.SolverVersion(),
                 ),
             ),
@@ -201,6 +211,13 @@ using ...FBCModelTests: test_dicts, @atest
 
 using Test, DocStringExtensions
 
+# this explicitly collects warnings into a vector so that they can be
+# summarized later
+function frog_warning(warnings::Vector{String}, msg::String)
+    @warn msg
+    push!(warnings, msg)
+end
+
 """
 $(TYPEDSIGNATURES)
 """
@@ -209,19 +226,30 @@ function test_report_compatibility(
     b::FROGReportData;
     absolute_tolerance = 1e-6,
     relative_tolerance = 1e-4,
+    warnings::Vector{String} = String[],
 )
     intol(a, b) =
         (isnothing(a) && isnothing(b)) || (
             !isnothing(a) &&
             !isnothing(b) &&
-            abs(a - b) < absolute_tolerance + relative_tolerance * max(abs(a), abs(b))
+            abs(a - b) <= absolute_tolerance + relative_tolerance * max(abs(a), abs(b))
         )
 
+    # a variability bound missing in only one report (see below) leaves the
+    # range open on that side
     invar(a, min, max) =
         all(isnothing.((a, min, max))) || (
-            !any(isnothing.((a, min, max))) &&
-            (intol(a, min) || intol(a, max) || (min <= a && a <= max))
+            !isnothing(a) &&
+            !(isnothing(min) && isnothing(max)) &&
+            (
+                intol(a, min) ||
+                intol(a, max) ||
+                (something(min, -Inf) <= a && a <= something(max, Inf))
+            )
         )
+
+    # FROG spec: the variability status is optimal if any bound was found
+    fva_status_optimal(r) = !(isnothing(r.variability_min) && isnothing(r.variability_max))
 
     test_dicts(
         (objid, a, b) -> begin
@@ -230,8 +258,23 @@ function test_report_compatibility(
                 @testset "Reactions" begin
                     test_dicts(
                         (rid, a, b) -> begin
-                            @atest intol(a.variability_min, b.variability_min) "lower variability bound of $rid matches"
-                            @atest intol(a.variability_max, b.variability_max) "upper variability bound of $rid matches"
+                            for (x, y, bound) in [
+                                (a.variability_min, b.variability_min, "lower"),
+                                (a.variability_max, b.variability_max, "upper"),
+                            ]
+                                # FVA values should be reproducible, missing
+                                # values should produce warnings
+                                if fva_status_optimal(a) &&
+                                   fva_status_optimal(b) &&
+                                   isnothing(x) != isnothing(y)
+                                    frog_warning(
+                                        warnings,
+                                        "$bound variability bound of $rid is missing in one of the reports $((x, y))",
+                                    )
+                                else
+                                    @atest intol(x, y) "$bound variability bound of $rid matches"
+                                end
+                            end
                             @atest invar(
                                 a.objective_flux,
                                 b.variability_min,
@@ -242,7 +285,21 @@ function test_report_compatibility(
                                 a.variability_min,
                                 a.variability_max,
                             ) "flux through $rid ($(b.objective_flux)) is in variability range $((a.variability_min,a.variability_max))"
-                            @atest intol(a.fraction_optimum, b.fraction_optimum) "optimum fraction at $rid is the same"
+                            # sanity checks: also scream if the report's range
+                            # is inconsistent with the flux reported in the
+                            # same report
+                            @atest invar(
+                                a.objective_flux,
+                                a.variability_min,
+                                a.variability_max,
+                            ) "flux through $rid ($(a.objective_flux)) is in its own variability range $((a.variability_min, a.variability_max))"
+                            @atest invar(
+                                b.objective_flux,
+                                b.variability_min,
+                                b.variability_max,
+                            ) "flux through $rid ($(b.objective_flux)) is in its own variability range $((b.variability_min, b.variability_max))"
+                            # the optimum fractions are floats so check carefully
+                            @atest isapprox(a.fraction_optimum, b.fraction_optimum) "optimum fraction at $rid is the same"
                             @atest intol(a.deletion, b.deletion) "deletion of reaction $rid gives the same objective value"
                         end,
                         a.reactions,
@@ -268,15 +325,25 @@ end
 """
 $(TYPEDSIGNATURES)
 """
-function test_metadata_compatibility(a::FROGMetadata, b::FROGMetadata)
+function test_metadata_compatibility(
+    a::FROGMetadata,
+    b::FROGMetadata;
+    warnings::Vector{String} = String[],
+)
     for k in ["model_filename", "model_md5"]
         @atest haskey(a, k) "$k is present in metadata"
         @atest haskey(b, k) "$k is present in metadata"
     end
 
-    for k in ["model_filename", "model_md5", "model_sha256"]
+    # FROG spec Tab. "Comparison semantics of the FROG metadata file": these
+    # are consistent values, so differences are warnings (or information if
+    # the value is present in only one report)
+    for k in
+        ["frog_version", "model_filename", "model_md5", "model_sha256", "model_version"]
         if haskey(a, k) && haskey(b, k)
-            @atest a[k] == b[k] "$k matches $((a[k], b[k]))"
+            a[k] == b[k] || frog_warning(warnings, "$k does not match $((a[k], b[k]))")
+        elseif haskey(a, k) || haskey(b, k)
+            @info "$k is present in only one of the reports"
         end
     end
 end
