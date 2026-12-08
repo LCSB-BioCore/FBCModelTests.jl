@@ -53,8 +53,8 @@ end
         )
     end
 
-    @test result.passes == 1118
-    @test result.fails == 17
+    @test result.passes == 1119
+    @test result.fails == 16
     @test result.errs == 0
 end
 
