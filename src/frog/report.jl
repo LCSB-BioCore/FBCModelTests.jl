@@ -184,8 +184,6 @@ generate_metadata(filename::String; optimizer, basefilename::String = basename(f
                 "version" => string(COBREXA_VERSION),
                 "url" => "https://github.com/LCSB-BioCore/COBREXA.jl",
             ),
-            # `instantiate` also accepts `JuMP.optimizer_with_attributes(...)`,
-            # which is accepted by the analysis functions as well
             "solver" => Dict(
                 "name" => COBREXA.JuMP.MOI.get(
                     COBREXA.JuMP.MOI.instantiate(optimizer),
@@ -213,8 +211,8 @@ using ...FBCModelTests: test_dicts, @atest
 
 using Test, DocStringExtensions
 
-# comparison failures that FROG classifies as warnings are logged and collected,
-# so that the comparison outcome can be summarized
+# this explicitly collects warnings into a vector so that they can be
+# summarized later
 function frog_warning(warnings::Vector{String}, msg::String)
     @warn msg
     push!(warnings, msg)
