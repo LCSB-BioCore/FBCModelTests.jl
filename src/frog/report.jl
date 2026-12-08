@@ -234,7 +234,7 @@ function test_report_compatibility(
         (isnothing(a) && isnothing(b)) || (
             !isnothing(a) &&
             !isnothing(b) &&
-            abs(a - b) < absolute_tolerance + relative_tolerance * max(abs(a), abs(b))
+            abs(a - b) <= absolute_tolerance + relative_tolerance * max(abs(a), abs(b))
         )
 
     # a variability bound missing in only one report (see below) leaves the
