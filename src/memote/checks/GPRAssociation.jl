@@ -35,7 +35,7 @@ Return a list of reaction ids that have protein complexes assigned to them.
 """
 reactions_with_complexes(model::MetabolicModel) = [
     rid for rid in reactions(model) if reaction_has_sensible_gpr(model, rid) &&
-    any(length(grr) > 1 for grr in reaction_gene_association(model, rid))
+        any(length(grr) > 1 for grr in reaction_gene_association(model, rid))
 ]
 
 end # module

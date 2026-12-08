@@ -31,7 +31,7 @@ include.(
             "Network.jl",
             "Reactions.jl",
         ],
-    )
+    ),
 )
 
 include(joinpath("memote", "frontend.jl"))

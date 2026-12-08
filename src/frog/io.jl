@@ -28,8 +28,9 @@ parse_objvalue(fld::String) =
 
 const frog_report_tsv_headers = Dict(
     :objective => ["model" "objective" "status" "value"],
-    :fva =>
-        ["model" "objective" "reaction" "flux" "status" "minimum" "maximum" "fraction_optimum"],
+    :fva => [
+        "model" "objective" "reaction" "flux" "status" "minimum" "maximum" "fraction_optimum"
+    ],
     :gene_deletion => ["model" "objective" "gene" "status" "value"],
     :reaction_deletion => ["model" "objective" "reaction" "status" "value"],
 )

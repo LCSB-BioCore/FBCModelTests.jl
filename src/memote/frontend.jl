@@ -246,8 +246,8 @@ function run_tests(
         @testset "Reaction information" begin
             tms_rxns = [
                 rid for rid in reactions(model) if is_transport_reaction(model, rid) ||
-                is_metabolic_reaction(model, rid) ||
-                is_spontaneous_reaction(model, rid)
+                    is_metabolic_reaction(model, rid) ||
+                    is_spontaneous_reaction(model, rid)
             ]
             @testset "Charge balanced (transport, metabolic, spontaneous)" begin
                 for rid in tms_rxns
