@@ -65,7 +65,7 @@ function frog_objective_report(
     # run the first FBA
     @info "Finding model objective value ..."
     solved_model = flux_balance_analysis(model, optimizer; modifications)
-    # FROG spec §"Reaction deletion report file" requires an entry for each
+    # FROG spec sec "Reaction deletion report file" requires an entry for each
     # reaction even if the objective is infeasible, so the reactions must stay
     # listed with missing fluxes (FVA rows are skipped in `save_report`)
     fbas = something(flux_vector(model, solved_model), fill(nothing, n_reactions(model)))
@@ -250,9 +250,8 @@ function test_report_compatibility(
             )
         )
 
-    # FROG spec §"Compound termination status of reaction minimization and
-    # maximization": the variability status is optimal if any bound was found
-    fvastatus(r) = !(isnothing(r.variability_min) && isnothing(r.variability_max))
+    # FROG spec: the variability status is optimal if any bound was found
+    fva_status_optimal(r) = !(isnothing(r.variability_min) && isnothing(r.variability_max))
 
     test_dicts(
         (objid, a, b) -> begin
@@ -265,11 +264,11 @@ function test_report_compatibility(
                                 (a.variability_min, b.variability_min, "lower"),
                                 (a.variability_max, b.variability_max, "upper"),
                             ]
-                                # FROG spec §"Tabular report data comparison": all numeric
-                                # fields are optional, and Tab. "Reporting severities" makes
-                                # a reproducible value missing in one report a warning
-                                # (status mismatches still fail on the other bound)
-                                if fvastatus(a) && fvastatus(b) && isnothing(x) != isnothing(y)
+                                # FVA values should be reproducible, missing
+                                # values should produce warnings
+                                if fva_status_optimal(a) &&
+                                   fva_status_optimal(b) &&
+                                   isnothing(x) != isnothing(y)
                                     frog_warning(
                                         warnings,
                                         "$bound variability bound of $rid is missing in one of the reports $((x, y))",
@@ -288,8 +287,9 @@ function test_report_compatibility(
                                 a.variability_min,
                                 a.variability_max,
                             ) "flux through $rid ($(b.objective_flux)) is in variability range $((a.variability_min,a.variability_max))"
-                            # FROG spec §"Comparing reference flux solutions": each
-                            # reference flux must also be in its own report's range
+                            # sanity checks: also scream if the report's range
+                            # is inconsistent with the flux reported in the
+                            # same report
                             @atest invar(
                                 a.objective_flux,
                                 a.variability_min,
