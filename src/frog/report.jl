@@ -300,9 +300,7 @@ function test_report_compatibility(
                                 b.variability_min,
                                 b.variability_max,
                             ) "flux through $rid ($(b.objective_flux)) is in its own variability range $((b.variability_min, b.variability_max))"
-                            # FROG spec §"Tabular report data comparison" compares
-                            # fraction_optimum exactly; `isequal` also matches the NaN
-                            # that `load_report` uses when there are no FVA rows
+                            # the optimum fractions are floats so check carefully
                             @atest isapprox(a.fraction_optimum, b.fraction_optimum) "optimum fraction at $rid is the same"
                             @atest intol(a.deletion, b.deletion) "deletion of reaction $rid gives the same objective value"
                         end,
