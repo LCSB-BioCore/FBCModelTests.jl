@@ -1,8 +1,12 @@
 import FBCModelTests: FROG
 using GLPK
 
-report_path = joinpath(datadir, "report-generated")
-rm(report_path, recursive = true, force = true)
+function mktemppath(path)
+    mkpath(path)
+    return mktempdir(path)
+end
+
+report_path = mktemppath(joinpath(datadir, "report-generated"))
 
 FROG.generate_report(
     model_file["e_coli_core.xml"],
@@ -71,8 +75,7 @@ outcome(a, b) =
             "\"R_ATPM_lower_bound\" value=\"8.39\"" => "\"R_ATPM_lower_bound\" value=\"500\"",
         ),
     )
-    infeasible_path = joinpath(datadir, "report-infeasible-generated")
-    rm(infeasible_path, recursive = true, force = true)
+    infeasible_path = mktemppath(joinpath(datadir, "report-infeasible-generated"))
     FROG.generate_report(
         infeasible_file,
         report_dir = infeasible_path,
@@ -102,9 +105,8 @@ end
 @testset "Comparison outcomes" begin
     @test outcome(report_path, report_path) == "FROG reproducible"
 
-    modified_path = joinpath(datadir, "report-modified-generated")
-    rm(modified_path, recursive = true, force = true)
-    cp(report_path, modified_path)
+    modified_path = mktemppath(joinpath(datadir, "report-modified-generated"))
+    cp(report_path, modified_path, force = true)
     modify_pgi_fva!(col, val) =
         let fn = joinpath(modified_path, "02_fva.tsv")
             rows = split.(readlines(fn), '\t')
