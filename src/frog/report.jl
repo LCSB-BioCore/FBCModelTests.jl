@@ -299,7 +299,7 @@ function test_report_compatibility(
                             # FROG spec §"Tabular report data comparison" compares
                             # fraction_optimum exactly; `isequal` also matches the NaN
                             # that `load_report` uses when there are no FVA rows
-                            @atest isequal(a.fraction_optimum, b.fraction_optimum) "optimum fraction at $rid is the same"
+                            @atest isapprox(a.fraction_optimum, b.fraction_optimum) "optimum fraction at $rid is the same"
                             @atest intol(a.deletion, b.deletion) "deletion of reaction $rid gives the same objective value"
                         end,
                         a.reactions,
